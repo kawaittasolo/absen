@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kawaitta.id - Sistem Absensi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-dark: #1e293b;
+            --accent-primary: #38bdf8;
+            --status-green: #22c55e;
+            --status-red: #ef4444;
+            --status-yellow: #eab308;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            max-width: 480px;
+            margin: 0 auto;
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: var(--card-dark);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        input, select, textarea {
+            background: #334155 !important;
+            border: 1px solid #475569 !important;
+            color: white !important;
+        }
+
+        .btn-active:active {
+            transform: scale(0.95);
+        }
+
+        #video-preview {
+            transform: scaleX(-1);
+            border-radius: 1rem;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.8);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .shutter-effect {
+            animation: shutter 0.2s ease-in-out;
+        }
+
+        @keyframes shutter {
+            0% { opacity: 1; }
+            50% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay">
+        <div class="w-12 h-12 border-4 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
+        <p id="loading-text" class="text-sky-400 font-bold animate-pulse">Memproses Data...</p>
+    </div>
+
+    <!-- App Container -->
+    <div id="app">
+        <!-- Header -->
+        <header class="flex flex-col items-center mb-8 pt-6">
+            <div class="bg-blue-500/20 p-3 rounded-2xl mb-3">
+                <i data-lucide="shield-check" class="text-sky-400 w-10 h-10"></i>
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight">Kawaitta<span class="text-sky-400">.id</span></h1>
+            <p class="text-slate-400 text-sm">Sistem Manajemen Absensi</p>
+        </header>
+
+        <!-- View: LOGIN -->
+        <div id="view-login" class="view space-y-6">
+            <div class="glass-card p-6 space-y-4">
+                <h2 class="text-lg font-semibold flex items-center gap-2">
+                    <i data-lucide="log-in" class="w-5 h-5 text-sky-400"></i> Masuk Karyawan
+                </h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1 ml-1">Pilih Nama Anda</label>
+                        <select id="login-user-select" class="w-full p-3 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none">
+                            <option value="">-- Menghubungkan... --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1 ml-1">Verifikasi Username</label>
+                        <input type="text" id="login-username-input" placeholder="Masukkan username Anda" class="w-full p-3 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none transition-all">
+                    </div>
+                    <button onclick="handleLogin()" class="w-full bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 rounded-xl transition-all btn-active">
+                        Masuk Ke Dashboard
+                    </button>
+                    <button onclick="fetchEmployees()" class="w-full text-xs text-sky-400 flex items-center justify-center gap-1 opacity-60 hover:opacity-100">
+                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Segarkan Daftar Nama
+                    </button>
+                </div>
+            </div>
+            <div class="text-center">
+                <button onclick="switchView('register')" class="text-sky-400 font-semibold text-sm hover:underline mt-1">
+                    Daftar Karyawan Baru
+                </button>
+            </div>
+        </div>
+
+        <!-- View: REGISTER -->
+        <div id="view-register" class="view hidden space-y-6">
+            <div class="glass-card p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold">Pendaftaran Karyawan</h2>
+                    <button onclick="switchView('login')" class="text-slate-400"><i data-lucide="x" class="w-6 h-6"></i></button>
+                </div>
+                <form id="register-form" class="space-y-3">
+                    <input type="text" id="reg-name" placeholder="Nama Lengkap" class="w-full p-3 rounded-xl outline-none" required>
+                    <input type="text" id="reg-username" placeholder="Username" class="w-full p-3 rounded-xl outline-none" required>
+                    <textarea id="reg-address" placeholder="Alamat Lengkap" class="w-full p-3 rounded-xl outline-none h-20" required></textarea>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="date" id="reg-dob" class="p-3 rounded-xl outline-none" required>
+                        <input type="tel" id="reg-phone" placeholder="No. Telepon" class="p-3 rounded-xl outline-none" required>
+                    </div>
+                    <input type="text" id="reg-ktp" placeholder="Nomor KTP (16 Digit)" maxlength="16" class="w-full p-3 rounded-xl outline-none" required>
+                    <input type="text" id="reg-bank" placeholder="Nomor Rekening Bank" class="w-full p-3 rounded-xl outline-none" required>
+                    <div class="pt-2 border-t border-slate-700">
+                        <label class="block text-xs text-amber-400 mb-1 ml-1 font-bold">PIN ADMIN</label>
+                        <input type="password" id="reg-admin-pin" placeholder="PIN Admin" class="w-full p-3 rounded-xl border-amber-500/50 border outline-none" required>
+                    </div>
+                    <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 rounded-xl transition-all mt-2">
+                        Kirim Pendaftaran
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- View: DASHBOARD -->
+        <div id="view-dashboard" class="view hidden space-y-6">
+            <div class="glass-card p-6 flex flex-col items-center text-center">
+                <div class="w-16 h-16 bg-sky-500/20 rounded-full flex items-center justify-center mb-3">
+                    <i data-lucide="user" class="w-8 h-8 text-sky-400"></i>
+                </div>
+                <h2 id="dash-user-name" class="text-xl font-bold">---</h2>
+                <p id="dash-date" class="text-slate-400 text-sm mb-4">---</p>
+                <div class="text-4xl font-mono font-bold text-sky-400 tracking-wider" id="digital-clock">00:00:00</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="handleAbsen('Datang')" class="glass-card p-4 flex flex-col items-center gap-2 hover:bg-emerald-500/10 border-emerald-500/30">
+                    <i data-lucide="log-in" class="text-emerald-400"></i>
+                    <span class="text-sm font-bold">Hadir</span>
+                </button>
+                <button onclick="handleAbsen('Pulang')" class="glass-card p-4 flex flex-col items-center gap-2 hover:bg-red-500/10 border-red-500/30">
+                    <i data-lucide="log-out" class="text-red-400"></i>
+                    <span class="text-sm font-bold">Pulang</span>
+                </button>
+                <button onclick="handleAbsen('Mulai Istirahat')" class="glass-card p-4 flex flex-col items-center gap-2 hover:bg-amber-500/10 border-amber-500/30">
+                    <i data-lucide="coffee" class="text-amber-400"></i>
+                    <span class="text-sm font-bold">Mulai Istirahat</span>
+                </button>
+                <button onclick="handleAbsen('Selesai Istirahat')" class="glass-card p-4 flex flex-col items-center gap-2 hover:bg-sky-500/10 border-sky-500/30">
+                    <i data-lucide="play" class="text-sky-400"></i>
+                    <span class="text-sm font-bold">Selesai Istirahat</span>
+                </button>
+            </div>
+
+            <div class="glass-card p-6">
+                <h3 class="font-bold mb-4 flex items-center gap-2"><i data-lucide="history" class="w-4 h-4"></i> Riwayat Hari Ini</h3>
+                <div id="history-list" class="space-y-3 text-sm"></div>
+            </div>
+
+            <button onclick="logout()" class="w-full text-slate-500 py-4 text-sm flex items-center justify-center gap-2">
+                <i data-lucide="power" class="w-4 h-4"></i> Keluar
+            </button>
+        </div>
+    </div>
+
+    <!-- Camera Modal -->
+    <div id="modal-camera" class="fixed inset-0 bg-black/95 z-[2000] hidden flex flex-col items-center justify-center p-6 text-center">
+        <h2 class="text-xl font-bold mb-2">Verifikasi Wajah Otomatis</h2>
+        <p class="text-sm text-slate-400 mb-6" id="camera-status">Mohon posisi wajah di tengah...</p>
+        <div class="relative w-full max-w-sm aspect-square bg-slate-800 rounded-2xl overflow-hidden mb-6 border-4 border-sky-500/30" id="video-container">
+            <video id="video-preview" class="w-full h-full object-cover" autoplay playsinline></video>
+            <canvas id="photo-canvas" class="hidden"></canvas>
+            <div class="absolute inset-0 border-[40px] border-black/40 rounded-full pointer-events-none"></div>
+        </div>
+        <div class="w-full max-w-sm">
+            <button onclick="cancelAbsen()" class="w-full bg-slate-700 py-4 rounded-xl font-bold">Batal</button>
+        </div>
+    </div>
+
+    <!-- Alert Custom -->
+    <div id="custom-alert" class="fixed bottom-10 left-4 right-4 z-[3000] hidden">
+        <div class="glass-card p-4 flex items-center gap-3 bg-slate-800 border-sky-500 shadow-2xl">
+            <div id="alert-icon" class="text-sky-400"><i data-lucide="info" class="w-6 h-6"></i></div>
+            <p id="alert-msg" class="text-sm font-medium"></p>
+        </div>
+    </div>
+
+    <script>
+        const CONFIG = {
+            WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbw3OZ4WjR3y6xEBACQZucA4D3XBRubCuRiGAXlHXN081aU5D3JCqxRm8sxhA91VDjOHkw/exec',
+            ADMIN_PIN: '997758',
+            STORAGE_KEY: 'kawaitta_session'
+        };
+
+        let currentUser = null;
+        let stream = null;
+        let pendingAbsenType = null;
+        let employeeList = [];
+        let autoTakeTimeout = null;
+
+        lucide.createIcons();
+
+        function showLoading(show, text = "Memproses Data...") {
+            document.getElementById('loading-text').innerText = text;
+            document.getElementById('loading-overlay').style.display = show ? 'flex' : 'none';
+        }
+
+        function showAlert(msg) {
+            const alert = document.getElementById('custom-alert');
+            document.getElementById('alert-msg').innerText = msg;
+            alert.classList.remove('hidden');
+            setTimeout(() => alert.classList.add('hidden'), 4000);
+        }
+
+        function switchView(viewName) {
+            document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+        }
+
+        setInterval(() => {
+            const now = new Date();
+            if(document.getElementById('digital-clock')) 
+                document.getElementById('digital-clock').innerText = now.toLocaleTimeString('id-ID', { hour12: false });
+            if(document.getElementById('dash-date'))
+                document.getElementById('dash-date').innerText = now.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }, 1000);
+
+        function fetchEmployees() {
+            const select = document.getElementById('login-user-select');
+            if(select) select.innerHTML = '<option value="">-- Menghubungkan... --</option>';
+
+            const callbackName = 'callback_' + Math.round(Math.random() * 1000000);
+            window[callbackName] = function(data) {
+                if (Array.isArray(data)) {
+                    employeeList = data;
+                    localStorage.setItem('kawaitta_employees', JSON.stringify(data));
+                    updateUserDropdown();
+                    delete window[callbackName];
+                }
+            };
+
+            const script = document.createElement('script');
+            script.src = `${CONFIG.WEB_APP_URL}?action=getUsers&callback=${callbackName}`;
+            script.onerror = function() {
+                const offlineData = localStorage.getItem('kawaitta_employees');
+                if (offlineData) {
+                    employeeList = JSON.parse(offlineData);
+                    updateUserDropdown();
+                    showAlert('Gagal terhubung. Menggunakan data luring.');
+                } else {
+                    if(select) select.innerHTML = '<option value="">-- Gagal memuat data --</option>';
+                    showAlert('Koneksi terputus.');
+                }
+            };
+            document.body.appendChild(script);
+        }
+
+        function updateUserDropdown() {
+            const select = document.getElementById('login-user-select');
+            if(!select) return;
+            select.innerHTML = '<option value="">-- Pilih Nama --</option>';
+            employeeList.forEach(user => {
+                const opt = document.createElement('option');
+                opt.value = user.username;
+                opt.textContent = user.name;
+                select.appendChild(opt);
+            });
+        }
+
+        function handleLogin() {
+            const selectedUsername = document.getElementById('login-user-select').value;
+            const inputUsername = document.getElementById('login-username-input').value.trim();
+
+            if(!selectedUsername) return showAlert('Silakan pilih nama karyawan.');
+            if(!inputUsername) return showAlert('Silakan masukkan username Anda.');
+            
+            const user = employeeList.find(u => u.username === selectedUsername);
+            
+            if(user && user.username.toLowerCase() === inputUsername.toLowerCase()) {
+                currentUser = user;
+                localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(user));
+                
+                // Bersihkan input setelah login berhasil
+                document.getElementById('login-username-input').value = "";
+                setupDashboard();
+            } else {
+                showAlert('Username tidak cocok dengan nama yang dipilih!');
+            }
+        }
+
+        function setupDashboard() {
+            document.getElementById('dash-user-name').innerText = currentUser.name;
+            loadLocalHistory();
+            switchView('dashboard');
+        }
+
+        function logout() {
+            localStorage.removeItem(CONFIG.STORAGE_KEY);
+            switchView('login');
+        }
+
+        document.getElementById('register-form').onsubmit = async (e) => {
+            e.preventDefault();
+            if(document.getElementById('reg-admin-pin').value !== CONFIG.ADMIN_PIN) return showAlert('PIN Admin Salah!');
+
+            const payload = {
+                action: 'register', 
+                data: {
+                    name: document.getElementById('reg-name').value,
+                    username: document.getElementById('reg-username').value,
+                    address: document.getElementById('reg-address').value,
+                    dob: document.getElementById('reg-dob').value,
+                    phone: document.getElementById('reg-phone').value,
+                    ktp: document.getElementById('reg-ktp').value,
+                    bank: document.getElementById('reg-bank').value
+                }
+            };
+
+            showLoading(true, "Mendaftar...");
+            try {
+                await fetch(CONFIG.WEB_APP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', 
+                    body: JSON.stringify(payload)
+                });
+                
+                showAlert('Pendaftaran Terkirim!');
+                setTimeout(() => {
+                    fetchEmployees();
+                    switchView('login');
+                    e.target.reset();
+                }, 2000);
+            } catch (err) {
+                showAlert('Gagal mendaftar.');
+            } finally {
+                showLoading(false);
+            }
+        };
+
+        async function handleAbsen(type) {
+            pendingAbsenType = type;
+            if(type === 'Datang' || type === 'Pulang') {
+                openCameraAuto();
+            } else {
+                sendAbsenToGAS(type, null);
+            }
+        }
+
+        async function openCameraAuto() {
+            try {
+                document.getElementById('modal-camera').classList.remove('hidden');
+                document.getElementById('camera-status').innerText = "Menyiapkan kamera...";
+                
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: 'user',
+                        width: { ideal: 640 },
+                        height: { ideal: 640 }
+                    } 
+                });
+                
+                const video = document.getElementById('video-preview');
+                video.srcObject = stream;
+                
+                video.onloadedmetadata = () => {
+                    document.getElementById('camera-status').innerText = "Wajah terdeteksi! Mengambil foto dalam 2 detik...";
+                    
+                    autoTakeTimeout = setTimeout(() => {
+                        takeSnapshotAuto();
+                    }, 2000);
+                };
+            } catch (err) {
+                console.error(err);
+                showAlert('Kamera tidak dapat diakses.');
+                closeCamera();
+            }
+        }
+
+        function cancelAbsen() {
+            if(autoTakeTimeout) clearTimeout(autoTakeTimeout);
+            closeCamera();
+        }
+
+        function closeCamera() {
+            if(stream) stream.getTracks().forEach(t => t.stop());
+            document.getElementById('modal-camera').classList.add('hidden');
+            stream = null;
+            autoTakeTimeout = null;
+        }
+
+        function takeSnapshotAuto() {
+            const video = document.getElementById('video-preview');
+            const canvas = document.getElementById('photo-canvas');
+            const container = document.getElementById('video-container');
+            
+            container.classList.add('shutter-effect');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            
+            const base64 = canvas.toDataURL('image/jpeg', 0.5);
+            
+            document.getElementById('camera-status').innerText = "Foto diambil! Sedang mengunggah...";
+            
+            setTimeout(() => {
+                container.classList.remove('shutter-effect');
+                closeCamera();
+                sendAbsenToGAS(pendingAbsenType, base64);
+            }, 300);
+        }
+
+        async function sendAbsenToGAS(type, photoData) {
+            showLoading(true, `Mengirim Absen ${type}...`);
+            const payload = {
+                action: 'attendance', 
+                data: {
+                    name: currentUser.name,
+                    username: currentUser.username,
+                    type: type,
+                    timestamp: new Date().toLocaleString('id-ID'),
+                    photo: photoData || "-"
+                }
+            };
+
+            try {
+                await fetch(CONFIG.WEB_APP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    body: JSON.stringify(payload)
+                });
+                
+                const logs = JSON.parse(localStorage.getItem('kawaitta_logs') || '[]');
+                logs.unshift({ 
+                    type, 
+                    time: new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'}), 
+                    date: new Date().toLocaleDateString('id-ID') 
+                });
+                localStorage.setItem('kawaitta_logs', JSON.stringify(logs.slice(0, 20)));
+                
+                showAlert(`Absen ${type} Berhasil!`);
+                loadLocalHistory();
+            } catch (err) {
+                showAlert('Gagal mengirim absen.');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function loadLocalHistory() {
+            const list = document.getElementById('history-list');
+            const logs = JSON.parse(localStorage.getItem('kawaitta_logs') || '[]');
+            const today = new Date().toLocaleDateString('id-ID');
+            const todayLogs = logs.filter(l => l.date === today);
+
+            if(todayLogs.length === 0) {
+                list.innerHTML = '<p class="text-center text-slate-500 py-4 italic">Belum ada riwayat hari ini.</p>';
+                return;
+            }
+
+            list.innerHTML = todayLogs.map(l => `
+                <div class="flex justify-between items-center p-3 bg-slate-700/50 rounded-xl border-l-4 ${l.type === 'Datang' ? 'border-emerald-500' : 'border-red-500'}">
+                    <div>
+                        <div class="font-bold">${l.type}</div>
+                        <div class="text-[10px] text-slate-500 uppercase tracking-wider">${l.date}</div>
+                    </div>
+                    <span class="text-sky-400 font-mono font-bold">${l.time}</span>
+                </div>
+            `).join('');
+        }
+
+        window.onload = () => {
+            fetchEmployees();
+            const saved = localStorage.getItem(CONFIG.STORAGE_KEY);
+            if(saved) {
+                currentUser = JSON.parse(saved);
+                setupDashboard();
+            }
+        };
+    </script>
+</body>
+</html>
